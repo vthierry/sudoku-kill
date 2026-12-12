@@ -12,7 +12,7 @@ The goal of this applet is to save your spare time, making the Sudoku puzzle uni
 - The game is to fill each cell with a digit,
   - while digits in a group must all be different.
 
-Reference: Wikipedia: [1](https://en.wikipedia.org/wiki/Sudoku), and [2](https://fr-wikipedia-org.translate.goog/wiki/Sudoku?_x_tr_sl=fr&_x_tr_tl=en&_x_tr_hl=en&_x_tr_pto=wapp), and … [please donate!(https://foundation.wikimedia.org/wiki/Donate).
+Reference: Wikipedia: [1](https://en.wikipedia.org/wiki/Sudoku), and [2](https://fr-wikipedia-org.translate.goog/wiki/Sudoku?_x_tr_sl=fr&_x_tr_tl=en&_x_tr_hl=en&_x_tr_pto=wapp), and … [please donate](https://foundation.wikimedia.org/wiki/Donate) to WikiMedia.
 
 ## Manipulating the grid
 
@@ -39,5 +39,7 @@ Reference: Wikipedia: [1](https://en.wikipedia.org/wiki/Sudoku), and [2](https:/
     - If the cardinal of V and S are equal,
       - Then these values V are not possible for group cell´s not in S.
  
-## References: [A fast Sudoku solver](https://github.com/t-dillon/tdoku https://t-dillon.github.io/tdoku) and [the used sudoku data-set](https://www.kaggle.com/datasets/rohanrao/sudoku).
+## References:
+- [A fast Sudoku solver](https://github.com/t-dillon/tdoku https://t-dillon.github.io/tdoku) and
+- the [sudoku data-set](https://www.kaggle.com/datasets/rohanrao/sudoku) used here.
 
