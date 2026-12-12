@@ -183,9 +183,12 @@ let grid = {
   getNextStates: function(state) {
     let states = [];
     if (this.isState()) {
-      let indexes = range81.map(k => state[k].length > 1 ? range(state[k]).map(l => [k, l]) : []).flat();
+      let indexes = range81.map(k => state[k].length > 1 ? range(state[k]).map(l => [k, l]) : []).filter(a => a.length > 0).flat();
       console.log(indexes);
-      // TBD      
+      // @TBD
+      // - Tester s1 = getState(); setState(s1); s2 = getState(); s1 == s2;
+      // - Voir si getNextStates(getState()); est ok
+      return indexes.map(p => { let s = getState(); return range81.map(k => range(s[k]).filter(l => k != p[0] || l != p[1])); });
     }
     return states;
   },
