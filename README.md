@@ -24,22 +24,42 @@ Reference: Wikipedia: [1](https://en.wikipedia.org/wiki/Sudoku), and [2](https:/
 - If, for a given cell, there is no more possible value.
   - The cell´s grid is `blocked`, i.e. not feasible.
 
+## Grid reduction.
 
-## Hopefully, `9 x 3 x 2^9` is only about `10^4`
+The first step is to reduce the grid applying the 3 following rules until obtaining a fixed point, yielding a reduced grid.
 
-- Unique value constraint.
+- [0x1] Unique value constraint.
   - If only one possible value, for a given cell, it is the cell value.
      
-- Group's unique value constraint.
+- [0x2] Group's unique value constraint.
   - If a unique cell's possible value is not present in the other group's cell's possible values, it is the cell value.
 
-- Group's subset possible values constraint.
-  - For each subset S of empty and non-blocked cells of a group:
+- [0x4] Group's subset possible values constraint.
+  - For each subset S of empty cells of a group:
     - Given the related cell´s possible values union V.
     - If the cardinal of V and S are equal,
       - Then these values V are not possible for group cell´s not in S.
+Notes:
+- If a reduced grid has no more empty cell, it is a solution.
+- Only group's strict subset (not the groupe itself) of cardinal at least 2 is to be considered.
+- Hopefully, `9 x 3 x 2^9` is only about `10^4`, in practice, much less.
+- These constraints lead to a classification of the grid solving complexity, solved either …
+   - a/ using only rule [0x1] until done, or …
+   - b/ using only rules [0x1] and [0x2] until done, or …
+   - c/ using only rules [0x1], [0x2] and [0x4] until done (thus without hypothesis propagation).
+
+## Hypothesis propagatation (to be implemented).
+
+- The grid state is defined by the sequence of cell's possible values.
+- Generating an hypothesis corresponds to a cell's possible value suppresion, when more than one possible value.
+- Such suppression may generate, after reduction:
+  - A blocking, i.e. with no more possible values for one cell, thus rejecting the hypothesis.
+  - A solution, i.e. with no more empty cell, it is done.
+  - Another reduction, i.e. with some empty cells remaining, requiring another hypothesis.
+
+TBD …
  
 ## References:
-- [A fast Sudoku solver](https://github.com/t-dillon/tdoku https://t-dillon.github.io/tdoku) and
+- [A fast Sudoku solver](https://github.com/t-dillon/tdoku) with [documentation](https://t-dillon.github.io/tdoku) and
 - the [sudoku data-set](https://www.kaggle.com/datasets/rohanrao/sudoku) used here.
 
