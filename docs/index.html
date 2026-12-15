@@ -4,14 +4,15 @@
   </head>
   <body>
     <h1>Killing the Sudoku Puzzle</h1>
-   <div class='menu'>
-	<button onClick='location.reload();'>Reload</button>
-	<button onClick='testbench.setValues(); show();'>Start</button>
-	<button onClick='grid.reduce(); show();'>Reduce</button>
-	<button onClick='states.getNextStates();'>Update</button>
-	<button onClick='grid.solve(); show();'>Solve</button>
-	<button onClick='testbench.bench();'>Bench</button>
+    <div class='menu'>
+      <button class="button" onClick='location.reload();'>Reload</button>
+      <button class="button" onClick='testbench.setValues(); show();'>Start</button>
+      <button class="button" onClick='grid.reduce(); show();'>Reduce</button>
+      <button class="button" onClick='states.getNextStates();'>Update</button>
+      <button class="button" onClick='grid.solve(); show();'>Solve</button>
+      <button class="button" onClick='testbench.bench();'>Bench</button>
     </div>
+    <dialog id='cell-dialog'></dialog>
     <div id='console'></div>
     <div id='grid'></div>
     <style>
@@ -19,11 +20,13 @@
       table { border: 1px solid; margin: auto; }
       table.draft { background-color: #eee; }
       div.menu { padding: 5px; margin: auto; }
-      button { background-color: #eee; border: 2px solid; border-radius: 15px; width: 88px; height: 44px; font-weight: bold; font-size: 20px; text-align: center; }
+      .button { background-color: #eee; border: 2px solid; border-radius: 15px; width: 88px; height: 44px; font-weight: bold; font-size: 20px; text-align: center; }
       td.bar { border: 1px solid; }
       td.cell { border: 1px solid; font-size: 58px; text-align: center; width: 66px; height: 66px; }
       td.tiny { font-size: 14px; text-align: center; width: 22px; height: 22px; }
       #console { border: 2px solid; padding: 5px; margin: 5px auto 5px auto; width: 600px; background-color: #eee; }
+      dialog { position: absolute; background-color: #eee; margin: 0px; left: 10px; top: 200px; }
+      .item { width: 80px; }
     </style>
     <script src="./grid.js"></script>
     <script src="./sudokus.js"></script>

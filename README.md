@@ -24,6 +24,8 @@ Reference: Wikipedia: [1](https://en.wikipedia.org/wiki/Sudoku), and [2](https:/
 - If, for a given cell, there is no more possible value.
   - The cell´s grid is `blocked`, i.e. not feasible.
 
+@TBD: Properly restore the cell's state when clearing a cell.
+
 ## Grid reduction.
 
 The first step is to reduce the grid applying the 3 following rules until obtaining a fixed point, yielding a reduced grid.
@@ -57,7 +59,7 @@ Notes:
   - A solution, i.e. with no more empty cell, it is done.
   - Another reduction, i.e. with some empty cells remaining, requiring another hypothesis.
 
-@TBD: validating the next states generation sorted by state's weight.
+@TBD: using the next-state generation to solve with backtracking
  
 ## References:
 - [A fast Sudoku solver](https://github.com/t-dillon/tdoku) with [documentation](https://t-dillon.github.io/tdoku) and

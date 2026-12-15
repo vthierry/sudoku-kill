@@ -22,26 +22,13 @@ show = function() {
 // Manually updates a cell.
 
 clickOnCell = function(k) {
-  const setValue = function(k, n) {
-    let ok = grid.cells[k].setValue(n);
-    show();
-    if (!ok)
-      alert(`Argll, Incorrect ${n} for the (${k%9+1}, ${Math.floor(k/9)+1}) cell`);
-  };  
-  if (grid.cells[k].n == 0) {
-    let r = prompt(`Number for cell (${k%9+1}, ${Math.floor(k/9)+1}), 1..9 ?`);
-    if (r != null) {
-      let n = parseInt(r);
-      if (0 < n && n <= 9) {
-	setValue(k, n);
-      } else
-	alert(`Upss, the number ${n} is not an integer in {1, 9}`);
-    }
-  } else {
-    if (confirm(`Clear cell (${k%9+1}, ${Math.floor(k/9)+1}) ?`)) {
-      setValue(k, 0);
-    }
-  }
+  console.log(`clickOnCell(${grid.cells[k].toJSON()})`);
+  document.getElementById("cell-dialog").innerHTML =
+    (grid.cells[k].n != 0 ?
+     `<button class='item' onclick='grid.cells[${k}].setValue(0); show(); document.getElementById("cell-dialog").close();'>Clear</button><br/>` :
+     grid.cells[k].possible.map((b, n) => b ? `<button class='item' onclick='grid.cells[${k}].setValue(${n+1}); show(); document.getElementById("cell-dialog").close();'>Set to ${n+1}</button><br/>` : ` `).join("")
+    ) + `<button class='item' onclick='document.getElementById("cell-dialog").close();'>Cancel</button>`;
+  document.getElementById("cell-dialog").show();
 };
 
 grid.init();

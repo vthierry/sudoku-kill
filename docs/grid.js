@@ -1,10 +1,10 @@
 // Defines utilitary functions
 
 // The {0..R{ ranges.
-const range = (R) => [...Array(R).keys()], range9 = range(9), range81 = range(81);
+const range = R => [...Array(R).keys()], range9 = range(9), range81 = range(81);
 // Returns the O(2^c), strict (not the whole set), subsets of {0..c{, with a cardinal at least c_min, this in cardinal order.
 const subset = (c, c_min = 0) => range(Math.pow(2, c)-1).map(m => range(c).filter(i => (Math.pow(2, i) & m) != 0)).filter(a => a.length >= c_min).sort((a, b) => a.length - b.length);
-// Returns an array with the `a` values minus the `b` values sorted without repetition.
+// Returns, from one or two numeric's array, an array with the `a` values minus the `b` values sorted without repetition.
 const sort_u = (a, b = []) => [...new Set(a).difference(new Set(b))].toSorted((a, b) => a - b);
 
 // Defines the grid´s cell.
@@ -73,7 +73,10 @@ let Cell = {
       // Empties a non empty and non blocked cell.
       } else if (0 == n0 && 0 < this.n) {
 	// Updates all linked cells.
-	this.linkedCells.map(k => grid.cells[k].setPossible(this.n, true));
+	this.linkedCells.map(k => { if (grid.cells[k].n <= 0) grid.cells[k].setPossible(this.n, true)});
+	// Resets the possible values.
+	this.possible = range9.map(() => true);
+	this.linkedCells.map(k => { if (grid.cells[k].n > 0) this.setPossible(grid.cells[k].n, false)});
 	// Sets this cell as empty.
 	this.n = 0;
 	return true;
@@ -115,41 +118,52 @@ let states = {
   // `state[81][]` The possible value's indexes of each cell.
   //
   // Variable values"
-  // `states[]` The possible reduced states, sorted in decreasing order.
+  // `states()` A set of possible reduced states, sorted in decreasing order.
+  states: [],
   // 
-  // Gets a reduced state, taken from the current grid's state by default.
-  getState: function(state = null, reduce = false) {
-    this.setGrid(state, reduce);
+  // Gets the weight of a state.
+  // - Returns (3 ${non-empty cell count} + 2 ${possible values count}) / 14 in [1/2 ${non-empty cell count}, 3/2 ${non-empty cell count}[
+  getWeight: function(state) {
+    let c_non_empty = 81, c_possible = 0;
+    state.map(p => { if (p.length == 1) c_non_empty--; else c_possible += p.length; });
+    return 0.214857 * c_non_empty + 0.142857 * c_possible;
+  },
+  // Gets the current grid's state.
+  getState: function() {
     return grid.cells.map(c => c.getPossibleValues());
   },
   // Sets the grid from a state, and reduce it.
-  setGrid: function(state = null, reduce = false) {
-    if (state != null)
-      state.map((s, k) => {
-	grid.cells[k].possible = range9.map(() => false);
-	s.map(n => grid.cells[k].possible[n-1] = true);
-	grid.cells[k].n = s.length == 1 ? s[0] : 0;
-      });
-    if (reduce)
-      grid.reduce();
+  setGrid: function(state) {
+    state.map((s, k) => {
+      grid.cells[k].possible = range9.map(() => false);
+      s.map(n => grid.cells[k].possible[n-1] = true);
+      grid.cells[k].n = s.length == 1 ? s[0] : 0;
+    });
   },
-  // Gets the next unreduced states state's hypothesies, suppressing one possible value.
-  getNextStates: function(state = this.getState()) {
-    let indexes = state.flatMap((p, k) => p.length > 1 ? p.map((n, l) => [[k, l]]) : []);
-    console.log(JSON.stringify(indexes));
-    let states = indexes.map(kl => state.map((s, k) => s.filter((s, l) => k != kl[0] || l != kl[1])));
-    states = states.sort((s1, s2) => this.getWeight(s2) - this.getWeight(s2));
-    console.log(JSON.stringify(states.map(s => this.getWeight(s))));
-    //console.log(JSON.stringify(states));
-    return states;
+  // Reduces the grid state, generating a new hypothesis if needed.
+  checkState: function() {
+    switch(grid.reduce()) {
+    case 0: return getState();
+    case -2: return true; // Solved 
+    case -1: return false; // Blocked
+    }  
   },
-  // Gets the weight of a state.
-  // - The weight in base 729 is the [non-empty cell count, possible values count].
-  // - The lower the weight the closer to a solution.
-  getWeight: function(state) {
-    let c_non_empty = 81, c_possible = 0;
-    state.map((p, k) => { if (p.length == 1) c_non_empty--; else c_possible += p.length; });
-    return c_non_empty;
+  // Returns the next state's hypothesies, suppressing one possible value.
+  addNextStates: function(state = this.getState()) {
+    let indexes = state.flatMap((p, k) => p.length > 1 ? p.map((n, l) => [k, l]) : []);
+    return indexes.map(kl => state.map((p, k) => p.filter((n, l) => !(k == kl[0] && l == kl[1]))));
+  },
+  // Returns the next state hypothesis
+  getNext: function() {
+    if (states.length > 0) {
+      this.states.sort((s1, s2) => this.getWeight(s1) - this.getWeight(s2));
+      return this.states.pop();
+    } else
+      return null;
+  },
+  // Solves by backtracking
+  solve: function() {
+    grid.reduce();
   }
 };
 
@@ -161,7 +175,7 @@ let grid = {
   //
   // Variable values:
   // `cells[81]` are the 81 cell´s state of the grid.
-  // `last_rule` contains the last reduceOnce() rule = { -2: if solved, -1: if blocked, 0: if reduced, 0x1,0x2,0x4: if ongoing}
+  // `last_rule` contains the last reduce() / reduceOnce() rule = { -2: if solved, -1: if blocked, 0: if reduced, 0x1,0x2,0x4: if ongoing}
   // `last_rules[]` contains the rule's sequence for the last reduce().
   // 
   // Initializes the cell´s grid.
@@ -175,8 +189,8 @@ let grid = {
 	return Math.floor(i0 / 3) == Math.floor(i / 3) && Math.floor(j0 / 3) == Math.floor(j / 3);
       })));
     // Creates the grid´s cells.
-    this.cells = range81.map(k => { let c = Object.create(Cell); c.init(k); return c; });
-    // Internal coherence check.
+    this.cells = range81.map(k => { return Object.create(Cell).init(k); });
+    /* Internal coherence check.
     {
       // All cell´s linked cell´s set according to groups must correspond to the 20 cell´s linkedCells.
       range81.map(k => {
@@ -186,7 +200,7 @@ let grid = {
 	if (linkedCells.length != 20 || linkedCells_k.length != 20 || range81.filter(h => linkedCells[h] != linkedCells_k[h]).length > 0)
 	  console.error(`IllegalState: Incoherence between the ${k}th cell´s groups and the cell´s links.`, linkedCells, linkedCells_k);
       });
-    }
+    }*/
   },
   // Gets the number of empty cells.
   getEmptyCellCount: function() { return this.cells.filter(c => c.n == 0).length; },
@@ -199,15 +213,15 @@ let grid = {
   getValues: function() { return this.cells.map(c => c.n < 0 ? "x" : "" + c.n).join(""); },
   // Sets the grid values from a digit strings.
   setValues: function(values) {
-    if ((""+values).length == 81 && new Set((""+values).split("")).isSubsetOf(new Set("0123456789".split("")))) {
+    if ((""+values).length == 81 && new Set((""+values).split("")).isSubsetOf(new Set("0123456789x".split("")))) {
       this.init();
-      this.cells.map((c, k) => c.setValue(values[k], false));
+      this.cells.map((c, k) => c.setValue(values[k]));
     } else
       console.error(`IllegalArgument: '${values}' is not a valid grid value.`);
   },
   // Solves the sudoku.
   solve: function() {
-    this.reduce();
+    states.solve();
   },
   // Reduces the sudoku, filtering the used rules.
   reduce: function(rules = 0x7) {
@@ -215,16 +229,17 @@ let grid = {
     while (this.reduceOnce(rules) > 0)
       this.last_rules.push(this.last_rule);
     this.last_rules.push(this.last_rule);
+    return this.last_rule;
   },
   // Executes one step of reduction, filtering the used rules.
   reduceOnce: function(rules = 0x7) {
     if (this.getEmptyCellCount() > 0) {
       this.last_rule = this.applyRules(rules);
       if (this.getBlockedCellCount() > 0) {
-	this.last_rule = -2;
+	this.last_rule = -1;
       }
     } else {
-      this.last_rule = -1;
+      this.last_rule = -2;
     }
     return this.last_rule;
   },
@@ -238,8 +253,10 @@ let grid = {
 	// … if only one possible value …
 	if (c.n == 0 && c.possible.filter(n => n).length == 1) {
 	  // … it is set.
-	  c.setValue(c.possible.indexOf(true) + 1);
-	  r = 0x1; return true;
+	  if (c.setValue(c.possible.indexOf(true) + 1)) {
+	    r = 0x1; return true;
+	  } else
+	    return false;
 	} else
 	  return false;
       });
@@ -257,8 +274,10 @@ let grid = {
 	  let possible_values = range9.filter(n => this.cells[k].possible[n] && !other_possible_cells_values.has(n));
 	  // … if there is a unique one, it is set.
 	  if (possible_values.length == 1) {
-	    this.cells[k].setValue(possible_values[0]+1);
-	    r = 0x2; return true;
+	    if (this.cells[k].setValue(possible_values[0]+1)) {
+	      r = 0x2; return true;
+	    } else
+	      return false;
 	  } else
 	    return false;
 	});
