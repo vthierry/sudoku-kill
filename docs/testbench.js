@@ -32,6 +32,7 @@ const testbench = {
     }
     if (unsolved.length > 0) {
       console.log(JSON.stringify({ unsolved: unsolved}));
+      console.log(JSON.stringify(this.unsolved) == JSON.stringify(unsolved));
     }
   }
 };

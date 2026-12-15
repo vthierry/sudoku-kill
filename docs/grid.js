@@ -1,11 +1,11 @@
 // Defines utilitary functions
 
 // The {0..R{ ranges.
-const range = (R) => [...Array(R).keys()], range9 = range(9), range27 = range(27), range81 = range(81);
+const range = (R) => [...Array(R).keys()], range9 = range(9), range81 = range(81);
 // Returns the O(2^c), strict (not the whole set), subsets of {0..c{, with a cardinal at least c_min, this in cardinal order.
 const subset = (c, c_min = 0) => range(Math.pow(2, c)-1).map(m => range(c).filter(i => (Math.pow(2, i) & m) != 0)).filter(a => a.length >= c_min).sort((a, b) => a.length - b.length);
 // Returns an array with the `a` values minus the `b` values sorted without repetition.
-const sort_u = (a, b = []) => [...new Set(a.flat()).difference(new Set(b.flat()))].toSorted((a, b) => a - b);
+const sort_u = (a, b = []) => [...new Set(a).difference(new Set(b))].toSorted((a, b) => a - b);
 
 // Defines the grid´s cell.
 
@@ -34,12 +34,15 @@ let Cell = {
     // Initial value, in 1..9, 0 if empty, -1 if blocked.
     this.n = 0;
     // Initial possible values.
-    this.possible = range9.map(n => true);
+    this.possible = range9.map(() => true);
+    return this;
   },
+  // Gets possible values
+  getPossibleValues: function() { return this.possible.flatMap((b, n) => b ? [n+1] : []); },
+  // Gets possible value's count.
+  getPossibleCount: function() { return this.possible.filter(n => n).length; },
   // Returns the cell as a JSON string.
-  toJSON: function() {
-    return JSON.stringify({ ij: `(${this.i+1}, ${this.j+1})`, n: this.n, possible: range9.filter(k => this.possible[k]).map(n => n+1)});
-  },
+  toJSON: function() { return JSON.stringify({ ij: `(${this.i+1}, ${this.j+1})`, n: this.n, possible: this.getPossibleValues()}); },
   // Sets the cell value, if coherent.
   // - Returns true if done, false if an non possible or conflicting value.
   setValue: function(n) {
@@ -91,13 +94,9 @@ let Cell = {
     // The value is blocked.
     } else {
       this.n = -1;
-      this.possible = range9.map(k => false);
+      this.possible = range9.map(() => false);
       return true;
     }
-  },
-  // Gets possible value's count.
-  getPossibleCount: function() {
-    return this.possible.filter(n => n).length;
   },
   // Updates possible values.
   setPossible: function(n, b) {
@@ -109,6 +108,51 @@ let Cell = {
   }
 };
 
+// Defines the sudoku grid states.
+
+let states = {
+  // Method Arguments:
+  // `state[81][]` The possible value's indexes of each cell.
+  //
+  // Variable values"
+  // `states[]` The possible reduced states, sorted in decreasing order.
+  // 
+  // Gets a reduced state, taken from the current grid's state by default.
+  getState: function(state = null, reduce = false) {
+    this.setGrid(state, reduce);
+    return grid.cells.map(c => c.getPossibleValues());
+  },
+  // Sets the grid from a state, and reduce it.
+  setGrid: function(state = null, reduce = false) {
+    if (state != null)
+      state.map((s, k) => {
+	grid.cells[k].possible = range9.map(() => false);
+	s.map(n => grid.cells[k].possible[n-1] = true);
+	grid.cells[k].n = s.length == 1 ? s[0] : 0;
+      });
+    if (reduce)
+      grid.reduce();
+  },
+  // Gets the next unreduced states state's hypothesies, suppressing one possible value.
+  getNextStates: function(state = this.getState()) {
+    let indexes = state.flatMap((p, k) => p.length > 1 ? p.map((n, l) => [[k, l]]) : []);
+    console.log(JSON.stringify(indexes));
+    let states = indexes.map(kl => state.map((s, k) => s.filter((s, l) => k != kl[0] || l != kl[1])));
+    states = states.sort((s1, s2) => this.getWeight(s2) - this.getWeight(s2));
+    console.log(JSON.stringify(states.map(s => this.getWeight(s))));
+    //console.log(JSON.stringify(states));
+    return states;
+  },
+  // Gets the weight of a state.
+  // - The weight in base 729 is the [non-empty cell count, possible values count].
+  // - The lower the weight the closer to a solution.
+  getWeight: function(state) {
+    let c_non_empty = 81, c_possible = 0;
+    state.map((p, k) => { if (p.length == 1) c_non_empty--; else c_possible += p.length; });
+    return c_non_empty;
+  }
+};
+
 // Defines the soduku grid.
 
 let grid = {
@@ -117,7 +161,7 @@ let grid = {
   //
   // Variable values:
   // `cells[81]` are the 81 cell´s state of the grid.
-  // `last_rule` contains the last reduceOnce() rule, 0 after succesful reduction.
+  // `last_rule` contains the last reduceOnce() rule = { -2: if solved, -1: if blocked, 0: if reduced, 0x1,0x2,0x4: if ongoing}
   // `last_rules[]` contains the rule's sequence for the last reduce().
   // 
   // Initializes the cell´s grid.
@@ -138,69 +182,28 @@ let grid = {
       range81.map(k => {
 	let linkedCells_k = this.cells[k].linkedCells;
 	// Linked Cells as obtained for the group information.
-	let linkedCells = sort_u(this.groups.filter(g => g.includes(k)), [k]);
+	let linkedCells = sort_u(this.groups.filter(g => g.includes(k)).flat(), [k]);
 	if (linkedCells.length != 20 || linkedCells_k.length != 20 || range81.filter(h => linkedCells[h] != linkedCells_k[h]).length > 0)
 	  console.error(`IllegalState: Incoherence between the ${k}th cell´s groups and the cell´s links.`, linkedCells, linkedCells_k);
       });
     }
   },
   // Gets the number of empty cells.
-  getEmptyCellCount: function() {
-    return range81.filter(k => this.cells[k].n == 0).length
-  },
+  getEmptyCellCount: function() { return this.cells.filter(c => c.n == 0).length; },
   // Gets the number of blocked cells.
-  getBlockedCellCount: function() {
-    return range81.filter(k => this.cells[k].n == -1).length
-  },
+  getBlockedCellCount: function() { return this.cells.filter(c => c.n == -1).length; },
   // Gets the number of possible value's.
-  getPossibleValueCount: function() {
-    return this.cells.reduce((partial_sum, c) => partial_sum + c.getPossibleCount(), 0);
-  },
+  getPossibleValueCount: function() { return this.cells.reduce((partial_sum, c) => partial_sum + c.getPossibleCount(), 0); },
   // Gets the grid value as 81 digit´s string `0` if empty, `1..9` is set, `x` if blocked.
   // - The order of digits is left-to-right and top-to-bottom.
-  getValues: function() {
-    range81.map(k => this.cells[k].n < 0 ? "x" : "" + this.cells[k].n).join("");
-  },
+  getValues: function() { return this.cells.map(c => c.n < 0 ? "x" : "" + c.n).join(""); },
   // Sets the grid values from a digit strings.
   setValues: function(values) {
     if ((""+values).length == 81 && new Set((""+values).split("")).isSubsetOf(new Set("0123456789".split("")))) {
       this.init();
-      range81.map(k => this.cells[k].setValue(values[k], false));
+      this.cells.map((c, k) => c.setValue(values[k], false));
     } else
       console.error(`IllegalArgument: '${values}' is not a valid grid value.`);
-  },
-  // Gets the grid possible values, as an array of possible value's array.
-  getState: function() {
-    return this.cells.map(c => c.possible.filter(n => n).map(n => n+1));
-  },
-  // Checks if its is a valid state.
-  isState: function(state) {
-    let r = state.length == 81 && state.filter(p => p.length <= 9 && p.filter(n => 0 < n && n <= 9).length == 9) == 81;
-    if (!r) console.error(`IllegalArgument: Spurious state '${state}'.`);
-    return r;
-  },
-  // Gets the next states hypothesies of a given state, suppressing one possible value.
-  getNextStates: function(state) {
-    let states = [];
-    if (this.isState()) {
-      let indexes = range81.map(k => state[k].length > 1 ? range(state[k]).map(l => [k, l]) : []).filter(a => a.length > 0).flat();
-      console.log(indexes);
-      // @TBD
-      // - Tester s1 = getState(); setState(s1); s2 = getState(); s1 == s2;
-      // - Voir si getNextStates(getState()); est ok
-      return indexes.map(p => { let s = getState(); return range81.map(k => range(s[k]).filter(l => k != p[0] || l != p[1])); });
-    }
-    return states;
-  },
-  // Gets the grid possible values from an array of possible value's array.
-  setState: function (state) {
-    if (this.isState()) {
-      range81.map(k => {
-	this.cells[k].possible = range9.map(k => false);
-	state[k].map(n => this.cells[k].possible[n-1] = true);
-	this.cells[k].n = state[k].length == 1 ? state[k][0] : 0;
-      });
-    }
   },
   // Solves the sudoku.
   solve: function() {
@@ -211,16 +214,17 @@ let grid = {
     this.last_rules = []
     while (this.reduceOnce(rules) > 0)
       this.last_rules.push(this.last_rule);
+    this.last_rules.push(this.last_rule);
   },
   // Executes one step of reduction, filtering the used rules.
   reduceOnce: function(rules = 0x7) {
     if (this.getEmptyCellCount() > 0) {
       this.last_rule = this.applyRules(rules);
       if (this.getBlockedCellCount() > 0) {
-	return -1;
+	this.last_rule = -2;
       }
     } else {
-      this.last_rule = 0;
+      this.last_rule = -1;
     }
     return this.last_rule;
   },
@@ -269,7 +273,7 @@ let grid = {
 	return subset(empty_cells.length, 2).some(s => {
 	  let subset_cells = s.map(i => empty_cells[i]);
 	  // … if the group's subset's possible values …
-	  let possible_values = sort_u(subset_cells.map(k => range9.filter(n => this.cells[k].possible[n])));
+	  let possible_values = sort_u(subset_cells.map(k => range9.filter(n => this.cells[k].possible[n])).flat());
 	  // … cardinal equals the subset cardinal …
 	  if (possible_values.length == s.length) {
 	    // … possible values for the other cells are unset.
@@ -292,7 +296,5 @@ let grid = {
   }
 };
 
-// This is for used in nodejs without perturbating web inclusion.
-if (typeof process !== 'undefined' && !!process.versions && !!process.versions.node) {
-  module.exports = { cell, grid };
-}
+if (typeof module != 'undefined') module.exports = { cell, states, grid };
+

@@ -1,3 +1,5 @@
+// Returns true if in nodjs environment
+const isNode = () => typeof process !== 'undefined' && !!process.versions && !!process.versions.node;
 // Shows an object in JSON in a new tab.
 const show_in_new_tab = (what) => { w = window.open(); w.document.write("<pre>"+JSON.stringify(what, null, 2)+"</pre>"); w.document.close(); };
 
@@ -14,7 +16,7 @@ show = function() {
   };
   document.getElementById("grid").innerHTML =
     "<table><tr>" + range81.map(k => showCell(k) + ((k+1) % 9 == 0 ? ((k+1) % 27 == 0 && k < 80 ? "</tr><tr>"+range(11).map(k => "<td class='bar'></td>").join("")+"</tr><tr>" : "</tr><tr>") : (k+1) % 3 == 0 ? "<td class='bar'></td>" : "")).join("") + "</tr></table>";
-  document.getElementById("console").innerHTML = `{ #sudoku: ${testbench.index}, #empty: ${grid.getEmptyCellCount()}, #possible ${grid.getPossibleValueCount()-81}, #blocked: ${grid.getBlockedCellCount()}, #rule: ${grid.last_rule} }`;
+  document.getElementById("console").innerHTML = `{ #sudoku: ${testbench.index}, #empty: ${grid.getEmptyCellCount()}, #possible ${grid.getPossibleValueCount()-(81-grid.getEmptyCellCount())}, #blocked: ${grid.getBlockedCellCount()}, #rule: ${grid.last_rule} }`;
 };
 
 // Manually updates a cell.

@@ -8,7 +8,7 @@
 	<button onClick='location.reload();'>Reload</button>
 	<button onClick='testbench.setValues(); show();'>Start</button>
 	<button onClick='grid.reduce(); show();'>Reduce</button>
-	<button onClick='grid.reduceOnce(); show();'>Update</button>
+	<button onClick='states.getNextStates();'>Update</button>
 	<button onClick='grid.solve(); show();'>Solve</button>
 	<button onClick='testbench.bench();'>Bench</button>
     </div>
@@ -25,7 +25,7 @@
       td.tiny { font-size: 14px; text-align: center; width: 22px; height: 22px; }
       #console { border: 2px solid; padding: 5px; margin: 5px auto 5px auto; width: 600px; background-color: #eee; }
     </style>
-    <script src="./cellsandgrid.js"></script>
+    <script src="./grid.js"></script>
     <script src="./sudokus.js"></script>
     <script src="./testbench.js"></script>
     <script src="./script.js"></script>

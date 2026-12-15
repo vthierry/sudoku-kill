@@ -57,7 +57,7 @@ Notes:
   - A solution, i.e. with no more empty cell, it is done.
   - Another reduction, i.e. with some empty cells remaining, requiring another hypothesis.
 
-TBD …
+@TBD: validating the next states generation sorted by state's weight.
  
 ## References:
 - [A fast Sudoku solver](https://github.com/t-dillon/tdoku) with [documentation](https://t-dillon.github.io/tdoku) and
