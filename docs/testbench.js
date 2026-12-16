@@ -23,9 +23,9 @@ const testbench = {
   bench: function() {
     let unsolved = [];
     for (let i = 0; i < sudokus.length; i++) {
-      console.log(`--------------------------------------\n${i}\n-------------------------`);
+      console.log(`<---   ${i}   --->`);
       this.setValues(i);
-      grid.solve();
+      grid.reduce();
       if (grid.getEmptyCellCount() > 0) {
 	unsolved.push(i);
       }
