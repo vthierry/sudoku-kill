@@ -31,13 +31,18 @@ let Cell = {
 	// … in the same row, column or block.
       (this.j == j || this.i == i || (Math.floor(this.i / 3) == Math.floor(i / 3) && Math.floor(this.j / 3) == Math.floor(j / 3)));
     });
+    this.reset();
+    return this;
+  },
+  // Resets the cell state.
+  reset: function() {
     // Initial value, in 1..9, 0 if empty, -1 if blocked.
     this.n = 0;
     // Initial possible values.
     this.possible = range9.map(() => true);
     return this;
   },
-  // Gets possible values
+  // Gets possible values.
   getPossibleValues: function() { return this.possible.flatMap((b, n) => b ? [n+1] : []); },
   // Gets possible value's count.
   getPossibleCount: function() { return this.possible.filter(n => n).length; },
@@ -137,10 +142,11 @@ let states = {
   getState: function() { return grid.cells.map(c => c.getPossibleValues()); },
   // Sets the grid from a state, and reduce it.
   setGrid: function(state = this.states.pop()) {
-    state.map((s, k) => {
-      grid.cells[k].possible = range9.map(() => false);
-      s.map(n => grid.cells[k].possible[n-1] = true);
-      grid.cells[k].n = s.length == 1 ? s[0] : 0;
+    grid.reset();
+    grid.cells.map((c, k) => {
+      let s = state[k];
+      c.possible.map(n => s.indexOf(n+1) != -1);
+      if (s.length == 1) c.setValue(s[0]);
     });
   },
   // Adds the next state's hypotheses, suppressing one possible value.
@@ -152,14 +158,15 @@ let states = {
   },
   // Solves by backtracking
   solve: function() {
+    this.states = [];
     for(let t = 0; t < 10; t ++) {
-      //- console.log(this.states.length, this.states.map(state => this.getCost(state)));
+      console.log(this.states.length, this.states.length > 0 ? this.getCost(this.states[this.states.length - 1]) : NaN); show();
       switch(grid.reduce()) {
       case -2: // Solved 
-	return true; 
+	return "solved";
       case -1: // Blocked grid
 	if (this.states.length == 0) // No more hypothesis, failed.
-	  return false;
+	  return "failed";
 	this.setGrid();
 	break;
       case 0: // Requires further hypotheses.
@@ -168,7 +175,7 @@ let states = {
 	break;
       }
     }
-    return false; // Too many iterations, failed
+    return "no convergence"; // Too many iterations, failed
   }
 };
 
@@ -177,36 +184,23 @@ let states = {
 let grid = {
   // Constant values:
   // `groups[27][9]` are the indexes of 27 groups of 9 nine cell´s indexes in the same row, column or block.
+  groups: range9.map(l => range81.filter(k => k % 9 == l)). // … rows …
+    concat(range9.map(l => range81.filter(k => Math.floor(k / 9) == l))). // … columns …
+    concat(range9.map(l => range81.filter(k => { // … and blocks.
+      let i0 = 3 * (l % 3), i = k % 9, j0 = 3 * Math.floor(l / 3), j = Math.floor(k / 9);
+      return Math.floor(i0 / 3) == Math.floor(i / 3) && Math.floor(j0 / 3) == Math.floor(j / 3);
+    }))),
   //
   // Variable values:
   // `cells[81]` are the 81 cell´s state of the grid.
+  cells: range81.map(k => { return Object.create(Cell).init(k); }),
   // `last_rule` contains the last reduce() / reduceOnce() rule = { -2: if solved, -1: if blocked, 0: if reduced, 0x1,0x2,0x4: if ongoing}
+  last_rule: NaN,
   // `last_rules[]` contains the rule's sequence for the last reduce().
+  last_rules: [],
   // 
-  // Initializes the cell´s grid.
-  init: function() {
-    // Creates the cell´s group …
-    this.groups =
-      range9.map(l => range81.filter(k => k % 9 == l)). // … rows …
-      concat(range9.map(l => range81.filter(k => Math.floor(k / 9) == l))). // … columns …
-      concat(range9.map(l => range81.filter(k => { // … and blocks.
-	let i0 = 3 * (l % 3), i = k % 9, j0 = 3 * Math.floor(l / 3), j = Math.floor(k / 9);
-	return Math.floor(i0 / 3) == Math.floor(i / 3) && Math.floor(j0 / 3) == Math.floor(j / 3);
-      })));
-    // Creates the grid´s cells.
-    this.cells = range81.map(k => { return Object.create(Cell).init(k); });
-    /* Internal coherence check.
-    {
-      // All cell´s linked cell´s set according to groups must correspond to the 20 cell´s linkedCells.
-      range81.map(k => {
-	let linkedCells_k = this.cells[k].linkedCells;
-	// Linked Cells as obtained for the group information.
-	let linkedCells = sort_u(this.groups.filter(g => g.includes(k)).flat(), [k]);
-	if (linkedCells.length != 20 || linkedCells_k.length != 20 || range81.filter(h => linkedCells[h] != linkedCells_k[h]).length > 0)
-	  console.error(`IllegalState: Incoherence between the ${k}th cell´s groups and the cell´s links.`, linkedCells, linkedCells_k);
-      });
-    }*/
-  },
+  // Resets the cells
+  reset: function() { this.cells.map(c => c.reset()); },
   // Gets the number of empty cells.
   getEmptyCellCount: function() { return this.cells.filter(c => c.n == 0).length; },
   // Gets the number of blocked cells.
@@ -219,14 +213,14 @@ let grid = {
   // Sets the grid values from a digit strings.
   setValues: function(values) {
     if ((""+values).length == 81 && new Set((""+values).split("")).isSubsetOf(new Set("0123456789x".split("")))) {
-      this.init();
+      this.reset();
       this.cells.map((c, k) => c.setValue(values[k]));
     } else
       console.error(`IllegalArgument: '${values}' is not a valid grid value.`);
   },
   // Solves the sudoku.
   solve: function() {
-    states.solve();
+    return states.solve();
   },
   // Reduces the sudoku, filtering the used rules.
   reduce: function(rules = 0x7) {

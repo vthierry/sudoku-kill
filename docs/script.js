@@ -31,5 +31,4 @@ clickOnCell = function(k) {
   document.getElementById("cell-dialog").show();
 };
 
-grid.init();
 show();

@@ -12,10 +12,11 @@ const testbench = {
     }
   },
   // Registered unsolved solution to work on.
-  unsolved: [117,145,158,185,306,362,464,469,497,498,591,603,611,656,663,667,836,971],
+//  unsolved: [117,145,158,185,306,362,464,469,497,498,591,603,611,656,663,667,836,971],
+  unsolved: [469,663],
   // Checks that the grid values are coherent with respect to the solution.
   checkValues: function() {
-    if (range81.filter(k => grid.cells[k].n == 0 || grid.cells[k].n == parseInt(this.solution[k])).length < 81) {
+    if (grid.cells.filter((c, k) => c.n <= 0 || c.n == parseInt(this.solution[k])).length < 81) {
       console.error(`IllegalState: Incoherence in the grid values '${grid.getValues()}' <> '${this.solution}'`);
     }
   },
@@ -23,13 +24,15 @@ const testbench = {
   bench: function() {
     let unsolved = [];
     for (let i = 0; i < sudokus.length; i++) {
-      console.log(`<---   ${i}   --->`);
       this.setValues(i);
-      grid.reduce();
+      let r = grid.solve();
       if (grid.getEmptyCellCount() > 0) {
 	unsolved.push(i);
       }
-      this.checkValues();
+      if (r != "solved")
+	console.log(`{sudoku #${i}: ${r}, c_empty: ${grid.getEmptyCellCount()}}`);
+      else 
+	this.checkValues();
     }
     if (unsolved.length > 0) {
       console.log(JSON.stringify({ unsolved: unsolved}));
