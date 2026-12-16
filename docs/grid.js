@@ -72,13 +72,10 @@ let Cell = {
 	}
       // Empties a non empty and non blocked cell.
       } else if (0 == n0 && 0 < this.n) {
-	// Updates all linked cells.
-	this.linkedCells.map(k => { if (grid.cells[k].n <= 0) grid.cells[k].setPossible(this.n, true)});
-	// Resets the possible values.
-	this.possible = range9.map(() => true);
-	this.linkedCells.map(k => { if (grid.cells[k].n > 0) this.setPossible(grid.cells[k].n, false)});
 	// Sets this cell as empty.
 	this.n = 0;
+	// Resets the grid.
+	grid.setValues(grid.getValues());
 	return true;
       // Replaces a cell value:
       } else if (0 < n0 && 0 < this.n) {
