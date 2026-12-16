@@ -24,8 +24,6 @@ Reference: Wikipedia: [1](https://en.wikipedia.org/wiki/Sudoku), and [2](https:/
 - If, for a given cell, there is no more possible value.
   - The cell´s grid is `blocked`, i.e. not feasible.
 
-@TBD: Properly restore the cell's state when clearing a cell.
-
 ## Grid reduction.
 
 The first step is to reduce the grid applying the 3 following rules until obtaining a fixed point, yielding a reduced grid.
@@ -53,6 +51,9 @@ Notes:
 ## Hypothesis propagatation (to be implemented).
 
 - The grid state is defined by the sequence of cell's possible values.
+- We may evaluate how "far" a state is to a solution
+  - taking the non-empty-cell-count as a leading factor,
+  - and the possible-values-count as a secondary factor.
 - Generating an hypothesis corresponds to a cell's possible value suppresion, when more than one possible value.
 - Such suppression may generate, after reduction:
   - A blocking, i.e. with no more possible values for one cell, thus rejecting the hypothesis.

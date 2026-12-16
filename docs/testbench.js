@@ -16,13 +16,14 @@ const testbench = {
   // Checks that the grid values are coherent with respect to the solution.
   checkValues: function() {
     if (range81.filter(k => grid.cells[k].n == 0 || grid.cells[k].n == parseInt(this.solution[k])).length < 81) {
-      console.error(`IllegalState: Incohrence in the grid values '${grid.getValues()}' <> '${this.solution}'`);
+      console.error(`IllegalState: Incoherence in the grid values '${grid.getValues()}' <> '${this.solution}'`);
     }
   },
   // Runs the bench on the sudokus data set.
   bench: function() {
     let unsolved = [];
     for (let i = 0; i < sudokus.length; i++) {
+      console.log(`--------------------------------------\n${i}\n-------------------------`);
       this.setValues(i);
       grid.solve();
       if (grid.getEmptyCellCount() > 0) {

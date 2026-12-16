@@ -115,52 +115,60 @@ let states = {
   // `state[81][]` The possible value's indexes of each cell.
   //
   // Variable values"
-  // `states()` A set of possible reduced states, sorted in decreasing order.
+  // `states[]` A set of possible reduced states, sorted in cost decreasing order.
   states: [],
   // 
-  // Gets the weight of a state.
-  // - Returns (3 ${non-empty cell count} + 2 ${possible values count}) / 14 in [1/2 ${non-empty cell count}, 3/2 ${non-empty cell count}[
-  getWeight: function(state) {
-    let c_non_empty = 81, c_possible = 0;
-    state.map(p => { if (p.length == 1) c_non_empty--; else c_possible += p.length; });
-    return 0.214857 * c_non_empty + 0.142857 * c_possible;
+  // Gets how far is a state from a solution.
+  // - We may evaluate how "far" a state is to a solution
+  //   - taking the non-empty-cell-count as a leading factor,
+  //   - and the possible-values-count as a secondary factor.
+  // - Given that the possible-values-count is between:
+  //   - 2 empty-cell-count (if only two alternatives for each empty cell), and
+  //   - 9 empty-cell-count (rough strict upper-bound of all possibilities in empty cells).
+  // - And bounding the variation due to possible-values-count in [0, 1[ we easily obtain:
+  //   - cost = empty-cell-count + 1/7 (possible-values-count / non-empty-cell-count - 2)
+  // - Returns a cost approximating how far could the state be from a solution.
+  getCost: function(state) {
+    let c_empty = 0, c_possible = 0;
+    state.map(p => { if (p.length > 1) { c_empty++; c_possible += p.length; }});
+    return c_empty == 0 ? 0 : c_empty + 0.142857 * (c_possible / c_empty - 2);
   },
   // Gets the current grid's state.
-  getState: function() {
-    return grid.cells.map(c => c.getPossibleValues());
-  },
+  getState: function() { return grid.cells.map(c => c.getPossibleValues()); },
   // Sets the grid from a state, and reduce it.
-  setGrid: function(state) {
+  setGrid: function(state = this.states.pop()) {
     state.map((s, k) => {
       grid.cells[k].possible = range9.map(() => false);
       s.map(n => grid.cells[k].possible[n-1] = true);
       grid.cells[k].n = s.length == 1 ? s[0] : 0;
     });
   },
-  // Reduces the grid state, generating a new hypothesis if needed.
-  checkState: function() {
-    switch(grid.reduce()) {
-    case 0: return getState();
-    case -2: return true; // Solved 
-    case -1: return false; // Blocked
-    }  
-  },
-  // Returns the next state's hypothesies, suppressing one possible value.
+  // Adds the next state's hypotheses, suppressing one possible value.
   addNextStates: function(state = this.getState()) {
-    let indexes = state.flatMap((p, k) => p.length > 1 ? p.map((n, l) => [k, l]) : []);
-    return indexes.map(kl => state.map((p, k) => p.filter((n, l) => !(k == kl[0] && l == kl[1]))));
-  },
-  // Returns the next state hypothesis
-  getNext: function() {
-    if (states.length > 0) {
-      this.states.sort((s1, s2) => this.getWeight(s1) - this.getWeight(s2));
-      return this.states.pop();
-    } else
-      return null;
+    state.flatMap((p, k) => p.length > 1 ? p.map((n, l) => [k, l]) : []). // Extracts indexes of all possibilities.
+      map(kl => state.map((p, k) => p.filter((n, l) => !(k == kl[0] && l == kl[1])))). // Duplicates the state, for all possibilities to omit.
+      map(state => this.states.push(state)); // Adds to the current states.
+    this.states.sort((s1, s2) => this.getCost(s2) - this.getCost(s1)); // Sorts the new state's array.
   },
   // Solves by backtracking
   solve: function() {
-    grid.reduce();
+    for(let t = 0; t < 10; t ++) {
+      //- console.log(this.states.length, this.states.map(state => this.getCost(state)));
+      switch(grid.reduce()) {
+      case -2: // Solved 
+	return true; 
+      case -1: // Blocked grid
+	if (this.states.length == 0) // No more hypothesis, failed.
+	  return false;
+	this.setGrid();
+	break;
+      case 0: // Requires further hypotheses.
+	this.addNextStates();
+	this.setGrid();
+	break;
+      }
+    }
+    return false; // Too many iterations, failed
   }
 };
 

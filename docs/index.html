@@ -5,11 +5,10 @@
   <body>
     <h1>Killing the Sudoku Puzzle</h1>
     <div class='menu'>
-      <button class="button" onClick='location.reload();'>Reload</button>
-      <button class="button" onClick='testbench.setValues(); show();'>Start</button>
+      <button class="button" onClick='console.clear(); location.reload();'>Reload</button>
+      <button class="button" onClick='console.clear(); testbench.setValues(); show();'>Start</button>
       <button class="button" onClick='grid.reduce(); show();'>Reduce</button>
-      <button class="button" onClick='states.getNextStates();'>Update</button>
-      <button class="button" onClick='grid.solve(); show();'>Solve</button>
+      <button class="button" onClick='console.clear(); grid.solve(); show();'>Solve</button>
       <button class="button" onClick='testbench.bench();'>Bench</button>
     </div>
     <dialog id='cell-dialog'></dialog>
