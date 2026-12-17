@@ -6,10 +6,10 @@
     <h1>Killing the Sudoku Puzzle</h1>
     <div class='menu'>
       <button class="button" onClick='console.clear(); location.reload();'>Reload</button>
-      <button class="button" onClick='console.clear(); testbench.setValues(); show();'>Start</button>
+      <button class="button" onClick='console.clear(); test.setValues(); show();'>Start</button>
       <button class="button" onClick='grid.reduce(); show();'>Reduce</button>
       <button class="button" onClick='console.clear(); grid.solve(); show();'>Solve</button>
-      <button class="button" onClick='testbench.bench();'>Bench</button>
+      <button class="button" onClick='test.runOnArray();'>Bench</button>
     </div>
     <dialog id='cell-dialog'></dialog>
     <div id='console'></div>
@@ -28,8 +28,8 @@
       .item { width: 80px; }
     </style>
     <script src="./grid.js"></script>
-    <script src="./sudokus.js"></script>
-    <script src="./testbench.js"></script>
+    <script src="./dataArray.js"></script>
+    <script src="./test.js"></script>
     <script src="./script.js"></script>
   </body>
 </html>

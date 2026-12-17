@@ -16,7 +16,7 @@ show = function() {
   };
   document.getElementById("grid").innerHTML =
     "<table><tr>" + range81.map(k => showCell(k) + ((k+1) % 9 == 0 ? ((k+1) % 27 == 0 && k < 80 ? "</tr><tr>"+range(11).map(k => "<td class='bar'></td>").join("")+"</tr><tr>" : "</tr><tr>") : (k+1) % 3 == 0 ? "<td class='bar'></td>" : "")).join("") + "</tr></table>";
-  document.getElementById("console").innerHTML = `{ #sudoku: ${testbench.index}, #empty: ${grid.getEmptyCellCount()}, #possible ${grid.getPossibleValueCount()-(81-grid.getEmptyCellCount())}, #blocked: ${grid.getBlockedCellCount()}, #rule: ${grid.last_rule} }`;
+  document.getElementById("console").innerHTML = `{ index: ${test.index}, #empty: ${grid.getEmptyCellCount()}, #possible ${grid.getPossibleValueCount()}, #blocked: ${grid.getBlockedCellCount()}, #rule: ${grid.last_rule} }`;
 };
 
 // Manually updates a cell.

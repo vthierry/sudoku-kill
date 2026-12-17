@@ -9,7 +9,7 @@ const sort_u = (a, b = []) => [...new Set(a).difference(new Set(b))].toSorted((a
 
 // Defines the grid´s cell.
 
-let Cell = {
+const Cell = {
   // Constant values:
   // - `k` in {0, 81{ is the cell index.
   // - `(i, j)` in {0, 9{ x {0, 9{ is the cell horizonatl and vertical position on th egrid.
@@ -17,7 +17,8 @@ let Cell = {
   //
   // Variables:
   // - `n` in {-1, 0, 1..9} is the cell state: 0 if empty, -1 if blocked, {1, 9} is set to a value.values
-  // - `possible[9]` are boolean indicated if a given value is possible.
+  // - `possible[9]` are boolean values indicated if a given value is possible.
+  // - `possibleValues` is an array with possible value indexes in increasing order.
   //
   // Initializes the grid Cell´s grid location, links and value range, given its index k.
   init: function(k) {
@@ -40,14 +41,11 @@ let Cell = {
     this.n = 0;
     // Initial possible values.
     this.possible = range9.map(() => true);
+    this.possibleValues = range9.map(n => n+1);
     return this;
   },
-  // Gets possible values.
-  getPossibleValues: function() { return this.possible.flatMap((b, n) => b ? [n+1] : []); },
-  // Gets possible value's count.
-  getPossibleCount: function() { return this.possible.filter(n => n).length; },
-  // Returns the cell as a JSON string.
-  toJSON: function() { return JSON.stringify({ ij: `(${this.i+1}, ${this.j+1})`, n: this.n, possible: this.getPossibleValues()}); },
+  // Returns the cell as a JSON string, for debug.
+  toJSON: function() { return JSON.stringify({ ij: `(${this.i+1}, ${this.j+1})`, n: this.n, possible: this.possibleValues}); },
   // Sets the cell value, if coherent.
   // - Returns true if done, false if an non possible or conflicting value.
   setValue: function(n) {
@@ -63,17 +61,17 @@ let Cell = {
 	    // Sets the new cell´s value.
 	    this.n = n0;
 	    this.possible = range9.map(n => n == n0 - 1);
+	    this.possibleValues = [n0];
 	    // Updates all linked empty cells possible values.
 	    this.linkedCells.map(k => grid.cells[k].setPossible(n0, false));
 	    return true;
 	  } else {
-	    conflicts.map(k =>
-	      console.error(`IllegalArgument: Conflicting value ${n0} for ${this.toJSON()} with respect to ${grid.cells[k].toJSON()} already defined.`));
-	    return false;
+	    // Conflicting value n0 for this with respect to grid.cells[k].
+	    return this.setValue(-1);
 	  }
 	} else {
-	  console.error(`IllegalArgument: Impossible value ${n0} for ${this.toJSON()}.`);
-	  return false;
+	  // Impossible value n0 for this.
+	  return this.setValue(-1);
 	}
       // Empties a non empty and non blocked cell.
       } else if (0 == n0 && 0 < this.n) {
@@ -92,96 +90,159 @@ let Cell = {
       } else if (this.n < 0) {
 	console.error(`IllegalArgument: setValue(${n0}) on the blocked cell ${this.toJSON()}.`);
 	return false;
-      } else {
-	console.error(`IllegalState: setValue(${n0}) on the cell ${this.toJSON()} must not occur.`);
-	return null;
       }
     // The value is blocked.
     } else {
       this.n = -1;
       this.possible = range9.map(() => false);
+      this.possibleValues = [];
       return true;
     }
   },
-  // Updates possible values.
-  setPossible: function(n, b) {
-    this.possible[n-1] = b;
+  // Updates possible values (internal method) given that value `n0` is `b`, i.e. `true` or `false`.
+  setPossible: function(n0, b) {
+    // Updates this.possible
+    this.possible[n0-1] = b;
+    // Updates this.possibleValues
+    if (b) {
+      this.possibleValues.push(n);
+      this.possibleValues.sort();
+    } else {
+      this.possibleValues = this.possibleValues.filter(n => n != n0);
+    }
+    // Checks coherence between this.possible and this.possibleValues
+    if (!(this.possibleValues.filter((n, k) => this.possible[n-1]).length == this.possibleValues.length &&
+	  this.possible.filter(n => n).length == this.possibleValues.length))
+      console.error(`IllegalState: incoherence with possible: [${this.possible.map(b => b ? 1: 0)}] in ${this.toJSON()}`);
     // Detects if a cell is blocked.
     if (this.possible.filter(n => n).length == 0) {
       this.n = -1;
     }
+  },
+  // Sets the cell's value given a possible value's sequence.
+  setFromPossibleValues: function(possibleValues) {
+    this.possibleValues = Array.from(possibleValues);
+    this.possible = range9.map(() => false); this.possibleValues.map(n => this.possible[n-1] = true);
+    if (this.possibleValues.length == 1) this.setValue(possibleValues[0]);
   }
 };
 
-// Defines the sudoku grid states.
+// Defines the sudoku grid backtracking solver.
+//
+// ### Defines a grid state.
+// - possibles[81][l] Each cell's possible-values array, l <= 9.
+// - string: The possibles string representation.
+// - cost: The approximating distance to a solution, after reduction.
+// - reduction: NaN if not reduced, -2 if a solution, -1 if blocked, 0 if partially solved.
+//
+// ### Generating new hypothesies
+// - New hypothesies:
+//   - are generated suppressing the 1st possibility of each empty cell, and
+//   - are taken into account if new, while their reduced grid is neither solved or blocked.
+// 
+// ### Approximating how far is a grid state to a solution, say its `cost`.
+// - We may evaluate pseudo-distance to a solution:
+//   - taking the non-empty-cell-count as a leading factor,
+//   - and the possible-values-count as a secondary factor.
+// - Given that the possible-values-count is between:
+//   - 2 empty-cell-count (if only two alternatives for each empty cell), and
+//   - 9 empty-cell-count (rough strict upper-bound of all possibilities in empty cells).
+// - And bounding the variation due to possible-values-count in [0, 1[ we easily obtain:
+//   - cost = empty-cell-count + 1/7 (possible-values-count / non-empty-cell-count - 2)
 
-let states = {
-  // Method Arguments:
-  // `state[81][]` The possible value's indexes of each cell.
+const solver = {
   //
   // Variable values"
-  // `states[]` A set of possible reduced states, sorted in cost decreasing order.
-  states: [],
-  // 
-  // Gets how far is a state from a solution.
-  // - We may evaluate how "far" a state is to a solution
-  //   - taking the non-empty-cell-count as a leading factor,
-  //   - and the possible-values-count as a secondary factor.
-  // - Given that the possible-values-count is between:
-  //   - 2 empty-cell-count (if only two alternatives for each empty cell), and
-  //   - 9 empty-cell-count (rough strict upper-bound of all possibilities in empty cells).
-  // - And bounding the variation due to possible-values-count in [0, 1[ we easily obtain:
-  //   - cost = empty-cell-count + 1/7 (possible-values-count / non-empty-cell-count - 2)
-  // - Returns a cost approximating how far could the state be from a solution.
-  getCost: function(state) {
-    let c_empty = 0, c_possible = 0;
-    state.map(p => { if (p.length > 1) { c_empty++; c_possible += p.length; }});
-    return c_empty == 0 ? 0 : c_empty + 0.142857 * (c_possible / c_empty - 2);
+  // `pending_states[]` A set of reduced states candidates, sorted in cost decreasing order.
+  pending_states: [],
+  // `done_states[]` A set of reduced states already checked.
+  done_states: [],
+  // `last_reduction` Last grid reduction result.
+  last_reduction: NaN,
+  // `iteration` Solver iteration index.
+  iteration: NaN,
+  //
+  // Returns the solver parameters as a JSON string, for debug.
+  toJSON: function() { return JSON.stringify({ iteration: this.iteration, done: this.done_states.length, pending: this.pending_states.length, cost: this.pending_states.length > 0 ? this.getCost(this.pending_states[this.pending_states.length - 1]) : NaN}); },
+   // Gets the state corresponding to possibles.
+  getState: function(possibles, reduction = this.last_reduction) {
+    // Sets the state attributes
+    let state = {
+      possibles: possibles.map(possible => Array.from(possible)), // Clones the possibles array.
+      string: this.toString(possibles), // String representation for equality check.
+      cost: Number.MAX_VALUE, c_empty: 0, c_possible: 0, // Initializes cost and related values.
+      reduction: reduction // Default value is NaN if not yet estimated.
+    };
+    // Sets the cost, approximating how far the state is from a solution.
+    possibles.map(p => { if (p.length > 1) { state.c_empty++; state.c_possible += p.length; }});
+    state.cost = state.c_empty == 0 ? 0 : state.c_empty + 0.142857 * (state.c_possible / state.c_empty - 2);
+    return state;
   },
-  // Gets the current grid's state.
-  getState: function() { return grid.cells.map(c => c.getPossibleValues()); },
-  // Sets the grid from a state, and reduce it.
-  setGrid: function(state = this.states.pop()) {
+  // Returns a possible as a string
+  toString: function(possibles) { return possibles.map(possible => "|"+possible.map(n => ""+n).join("")).join("").substring(1); },
+  // Sets the grid from a possibles values, and returns the related reduction value.
+  reduce: function(possibles) {
     grid.reset();
-    grid.cells.map((c, k) => {
-      let s = state[k];
-      c.possible.map(n => s.indexOf(n+1) != -1);
-      if (s.length == 1) c.setValue(s[0]);
-    });
+    possibles.map((s, k) => grid.cells[k].setFromPossibleValues(s));
+    this.last_reduction = grid.reduce();
   },
-  // Adds the next state's hypotheses, suppressing one possible value.
-  addNextStates: function(state = this.getState()) {
-    state.flatMap((p, k) => p.length > 1 ? p.map((n, l) => [k, l]) : []). // Extracts indexes of all possibilities.
-      map(kl => state.map((p, k) => p.filter((n, l) => !(k == kl[0] && l == kl[1])))). // Duplicates the state, for all possibilities to omit.
-      map(state => this.states.push(state)); // Adds to the current states.
-    this.states.sort((s1, s2) => this.getCost(s2) - this.getCost(s1)); // Sorts the new state's array.
+  // Gets the grid possibles values.
+  gridState: function() { return this.getState(grid.cells.map(c => c.possibleValues)); },
+  // Checks if a new state.
+  isNewStateofStates: function(state, states) { return !states.some(state_l => state_l.string == state.string); },
+  // Adds the next state's hypotheses to be solved.
+  addNextStates: function(state = null) { // Adds new states not yet done.
+    if (state != null) { // Considers the new state of minimal cost.
+      state.possibles.flatMap((p, k) => p.length > 1 ? [k] : []). // Extracts empty cell's indexes.
+	map(k0 => state.possibles.map((p, k) => p.filter((n, l) => !(k == k0 && l == 0)))). // Duplicate, suppressing the 1st possibilities.
+	some(possibles => { // Iterates on candidates while no solution.
+	  this.reduce(possibles);
+	  if (this.last_reduction == -2) return true; // Stops with a solution.
+	  if (this.last_reduction != -1) { // Considers a non-blocked state …
+	    let new_state = this.gridState();
+	    if (!this.isNewStateofStates(new_state, this.done_states)) { // … not yet considered …
+	      this.pending_states.push(new_state); // … adding it to the new states list.
+	    }
+	  }
+	  return false;
+	});
+      return true;
+    } else if (this.pending_states.length > 0) { // Considers hypothesies from a pending state.
+      this.pending_states.sort((s1, s2) => { s2.cost - s2.cost }); // Sorts the new states in increasing cost order.
+      let new_state = this.pending_states.pop(); // Pops the new state of minimal cost.
+      this.done_state.push(new_state); // Adds to done state to avoid repetition.
+      return addNextStates(new_state);
+    } else
+      return false; // No more hypothesis to consider.
   },
   // Solves by backtracking
   solve: function() {
-    this.states = [];
-    for(let t = 0; t < 10; t ++) {
-      console.log(this.states.length, this.states.length > 0 ? this.getCost(this.states[this.states.length - 1]) : NaN); show();
-      switch(grid.reduce()) {
-      case -2: // Solved 
-	return "solved";
-      case -1: // Blocked grid
-	if (this.states.length == 0) // No more hypothesis, failed.
-	  return "failed";
-	this.setGrid();
-	break;
-      case 0: // Requires further hypotheses.
-	this.addNextStates();
-	this.setGrid();
-	break;
+    this.pending_states = []; this.done_states = []; this.iteration = 0; // Solver initialization.
+    switch(this.last_reduction = grid.reduce()) { // First reduces the current grid.
+    case -1: return "blocked-at-once"; // Starting with a blocked grid!
+    case -2: return "solved-at-once"; // Solved without backtracking!
+    case 0: {
+      this.iteration++;
+      this.addNextStates(this.gridState()); // Starts with the current grid possible values.
+      if (this.last_reduction == -2)
+	return "solved-at-step:1"; // Solved considering only one hypothesis generation.
+      const iteration_bound = 50; // Better not too many iterations, though the number of new states is bounded (but by 81^81 (!)).
+      for(; this.iteration < iteration_bound; this.iteration++) {
+	console.log(this.toJSON());
+	if (!this.addNextStates()) 
+	  return "failed-to-solve";  // Failed by lack of hypothesis, likely an impossible grid!
+	if (this.last_reduction == -2)
+	  return `solved-at-step:#{$t}`; // Solved with backtracking!
       }
+      return "no-convergence"; // Too many iterations, failed!
     }
-    return "no convergence"; // Too many iterations, failed
+    }
   }
 };
 
 // Defines the soduku grid.
 
-let grid = {
+const grid = {
   // Constant values:
   // `groups[27][9]` are the indexes of 27 groups of 9 nine cell´s indexes in the same row, column or block.
   groups: range9.map(l => range81.filter(k => k % 9 == l)). // … rows …
@@ -206,23 +267,26 @@ let grid = {
   // Gets the number of blocked cells.
   getBlockedCellCount: function() { return this.cells.filter(c => c.n == -1).length; },
   // Gets the number of possible value's.
-  getPossibleValueCount: function() { return this.cells.reduce((partial_sum, c) => partial_sum + c.getPossibleCount(), 0); },
+  getPossibleValueCount: function() { return this.cells.reduce((partial_sum, c) => partial_sum + c.n == 0 ? c.possibleValues.length: 0, 0); },
+  // Returns the grid parameters as a JSON string, for debug.
+  toJSON: function() { return JSON.stringify({ empty: this.getEmptyCellCount, blocked: this.getBlockedCellCount(), possible: this.getPossibleValueCount(), values: this.getValues(), rules: this.last_rules}); },
   // Gets the grid value as 81 digit´s string `0` if empty, `1..9` is set, `x` if blocked.
   // - The order of digits is left-to-right and top-to-bottom.
   getValues: function() { return this.cells.map(c => c.n < 0 ? "x" : "" + c.n).join(""); },
   // Sets the grid values from a digit strings.
   setValues: function(values) {
+    this.reset();
     if ((""+values).length == 81 && new Set((""+values).split("")).isSubsetOf(new Set("0123456789x".split("")))) {
-      this.reset();
       this.cells.map((c, k) => c.setValue(values[k]));
     } else
       console.error(`IllegalArgument: '${values}' is not a valid grid value.`);
   },
   // Solves the sudoku.
   solve: function() {
-    return states.solve();
+    return solver.solve();
   },
   // Reduces the sudoku, filtering the used rules.
+  // - Returns -2 if solved, -1 if blocked, 0 if at a fixed point.
   reduce: function(rules = 0x7) {
     this.last_rules = []
     while (this.reduceOnce(rules) > 0)
