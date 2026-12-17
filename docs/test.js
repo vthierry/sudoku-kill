@@ -1,13 +1,15 @@
 
 // Reads a huge text file and manages its content line by line with:
-// - `doLine(line, linenumber)` returning `false` to continue reading and `true` to stop;
+// - `doLine(line, linenumber)` returning
+//   - `true` to continue, and
+//   - `false` to stop.
 // - `doEnd()` is called at the end.
 const readHugeTextFile = function(filename, doLine, doEnd) {
   let reader = fs.createReadStream(filename, { encoding: 'utf8' }), buffer = "", l = 0;
   reader.on('data', (chunk) => {
     buffer += chunk.toString();
     for (let i; (i = buffer.indexOf('\n')) != -1; buffer = buffer.substring(i+1))
-      if (doLine(buffer.substring(0, i), ++l))
+      if (!doLine(buffer.substring(0, i), ++l))
 	reader.destroy();
   });
   reader.on('end', () => reader.destroy());
@@ -20,6 +22,8 @@ const test = {
   // Constant values:
   // - `dataFile` is the huge data file name.
   dataFile: "../etc/sudoku.csv",
+  // - `dataFileOffset, dataFileCount` define the dataFile slice to consider.
+  dataFileOffset: 0, dataFileCount: 1000,
   // - `global dataArray[999][2]` is a slice of the data file with [grid-initial-value,grid-solution-value], global variable.
   //   - a `gris-value` is a 81 char's string with the grid 1..9 value or 0 if empty, read from left to right and top to bottom.
   //
@@ -95,7 +99,12 @@ const test = {
   // Runs the test bench on the dataFile.
   runOnFile: function() {
     this.startTest();
-    readHugeTextFile(this.dataFile, (line, l) => { if (l > 1) { this.setValues(line); this.test(); return false; }}, this.endTest());
+    readHugeTextFile(this.dataFile, (line, l) => {
+      if (1 + dataFileOffset <= l) {
+	this.setValues(line); this.test();
+      }
+      return l + 1 < 1 + dataFileOffset + dataFileCount;
+    }, this.endTest());
   }
 };
 
