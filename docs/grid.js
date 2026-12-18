@@ -378,5 +378,5 @@ const grid = {
   }
 };
 
-if (typeof module != 'undefined') module.exports = { cell, states, grid };
+if (typeof module != 'undefined') module.exports = { range81, grid };
 
